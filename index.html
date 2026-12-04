@@ -353,13 +353,13 @@ body.auth-screen main { min-height:calc(100vh - 70px); }
 <button class="btn green submit-deposit" style="width:100%;margin-top:16px" onclick="withdrawDemo()">تأكيد وإرسال طلب السحب</button><div class="status" id="withdrawStatus"></div></div>
 <div class="panel"><h3>سجل طلبات السحب</h3><div id="myWithdrawRequests" class="sub">لا توجد طلبات بعد.</div></div>
 <div class="notice"></div></section>
-<section id="account" class="view"><div class="section-head"><h2>حساب المستخدم</h2></div><div class="panel"><h3>ملخص الحساب</h3><p>رصيدك الحالي: <b id="accountBalance">0.00 ج.م</b></p><p class="sub">اسم المستخدم: <b id="accountUsername"></b></p><p class="sub">يتم حفظ بيانات الحساب محلياً على هذا المتصفح فقط.</p><button class="btn red" style="width:100%;margin-top:10px" onclick="logoutDemo()">تسجيل الخروج</button></div></section>
+<section id="account" class="view"><div class="section-head"><h2>حساب المستخدم</h2></div><div class="panel"><h3>ملخص الحساب</h3><p>رصيدك الحالي: <b id="accountBalance">0.00 ج.م</b></p><p class="sub">اسم المستخدم: <b id="accountUsername"></b></p><p class="sub">بيانات الحساب والرصيد الأساسي محفوظة في قاعدة البيانات المشتركة.</p><button class="btn red" style="width:100%;margin-top:10px" onclick="logoutDemo()">تسجيل الخروج</button></div></section>
 </main>
 <nav><button onclick="showView('home')"><span>⌂</span>الرئيسية</button><button onclick="openGame('plane')"><span>✈️</span>الطيارة</button><button onclick="openGame('apple')"><span>🍎</span>التفاحة</button><button onclick="showView('wallet')"><span>＋</span>الشحن</button><button onclick="showView('account')"><span>♙</span>حسابي</button></nav><div class="toast" id="toast"></div>
 <script>
 const KEY='hackibet_demo_balance_v1';let balance=0;
 // لا تستعد جلسة دخول قديمة تلقائياً؛ يجب إدخال بيانات الحساب صراحةً عند فتح الموقع.
-localStorage.removeItem('hackibet_demo_session_v2');
+
 let savedSession=localStorage.getItem('hackibet_demo_session_v2');if(savedSession){try{let savedUsers=JSON.parse(localStorage.getItem('hackibet_demo_users_v2')||'{}');if(savedUsers[savedSession])balance=Number(savedUsers[savedSession].balance)||0;else localStorage.removeItem('hackibet_demo_session_v2')}catch(e){localStorage.removeItem('hackibet_demo_session_v2')}}
 function money(n){return Number(n||0).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م'}
 function save(){let who=currentUser(),uname=document.getElementById('accountUsername'),box=document.getElementById('balanceBox');if(uname)uname.textContent=who||'—';if(box)box.hidden=!who;if(!who)balance=0;if(who){let users=readUsers();if(users[who]){users[who].balance=Math.max(0,Number(balance)||0);writeUsers(users)}}document.getElementById('balance').textContent=money(balance);document.getElementById('accountBalance').textContent=money(balance)}
@@ -571,4 +571,49 @@ function renderMyRequests(){
  box.innerHTML=mine.map(r=>'<div style="padding:10px 0;border-bottom:1px solid #30415d"><b>'+r.id+'</b> — '+money(r.amount)+'<br><span>'+r.method+' · '+(r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض')+'</span></div>').join('');
 }
 if(!currentUser()){document.body.classList.add('auth-screen');document.getElementById('balanceBox').hidden=true;}else{document.body.classList.remove('auth-screen');document.getElementById('balanceBox').hidden=false;}save();showView('login');authMode('register');drawApple();
-</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{
+ const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS-8-0gMIXBUg_rXRixAHZ');
+ window.hackibetSupabase=sb; let authUser=null, profile=null;
+ const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; }, msg=e=>e?.message||'حصل خطأ، حاول مرة أخرى';
+ const phoneE164=v=>{let n=String(v||'').replace(/\D/g,''); if(n.startsWith('0'))n='20'+n.slice(1); if(!n.startsWith('20'))n='20'+n; return '+'+n;};
+ window.currentUser=()=>authUser?.id||'';
+ window.save=function(){ if(!$('balance'))return; $('balance').textContent=money(balance); $('accountBalance').textContent=money(balance); $('accountUsername').textContent=profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
+ async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; profile=data; balance=Number(data.balance||0); save(); }
+ async function loadLists(){ if(!authUser)return; await Promise.all([renderMyRequests(),renderMyWithdrawRequests()]); }
+ window.registerDemo=async function(){
+  let identity=$('regUser').value.trim(),pw=$('regPass').value,cf=$('regConfirm').value;
+  if(pw.length<6)return err('كلمة المرور يجب أن تكون 6 أحرف على الأقل'); if(pw!==cf)return err('كلمتا المرور غير متطابقتين');
+  let payload={password:pw};
+  if(registrationMethod==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity))return err('اكتب بريدًا إلكترونيًا صحيحًا'); payload.email=identity;}
+  else if(registrationMethod==='phone'){if(!/^01[0-9]{9}$/.test(identity))return err('اكتب رقم هاتف مصريًا صحيحًا');payload.phone=phoneE164(identity);}
+  else return err('اختار التسجيل بالبريد الإلكتروني أو رقم الهاتف');
+  err('جارٍ إنشاء الحساب...'); const {data,error}=await sb.auth.signUp({ ...payload, options:{data:{username:identity}} });
+  if(error)return err(msg(error));
+  if(!data.session){err(registrationMethod==='email'?'تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع وسجّل الدخول.':'تم إرسال رمز التأكيد إلى هاتفك. أكّد الرقم من رسالة SMS ثم سجّل الدخول.');return;}
+  authUser=data.user; try{await refreshProfile();}catch(e){return err('الحساب اتعمل، لكن ملف المستخدم لم يجهز بعد. سجّل الدخول بعد دقيقة. '+msg(e));}
+  $('login').classList.remove('active'); showView('home'); toast('تم إنشاء الحساب بنجاح');
+ };
+ window.demoLogin=async function(){
+  let identity=$('loginUser').value.trim(),pw=$('loginPass').value; if(!identity||!pw)return err('اكتب بيانات الدخول وكلمة المرور');
+  let creds=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)?{email:identity,password:pw}:{phone:phoneE164(identity),password:pw};
+  const {data,error}=await sb.auth.signInWithPassword(creds); if(error)return err(msg(error)); authUser=data.user;
+  try{await refreshProfile();}catch(e){await sb.auth.signOut();authUser=null;return err('لم يتم العثور على ملف الحساب. تواصل مع الدعم. '+msg(e));}
+  $('login').classList.remove('active'); showView('home'); await loadLists(); toast('أهلاً بك');
+ };
+ window.quickRegister=function(){err('التسجيل بنقرة واحدة غير متاح مع قاعدة البيانات. استخدم البريد الإلكتروني أو رقم الهاتف للحفاظ على أمان الحساب.');};
+ window.logoutDemo=async function(){await sb.auth.signOut();authUser=null;profile=null;balance=0;document.body.classList.add('auth-screen');showView('login');authMode('login');save();};
+ window.renderMyRequests=async function(){let box=$('myDepositRequests');if(!box||!authUser)return;let {data,error}=await sb.from('deposit_requests').select('id,amount,method,status,created_at').eq('user_id',authUser.id).order('created_at',{ascending:false});if(error){box.textContent=msg(error);return;}box.innerHTML=data.length?data.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #30415d"><b>${r.id.slice(0,8)}</b> — ${money(r.amount)}<br><span>${r.method} · ${r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض'}</span></div>`).join(''):'لا توجد طلبات بعد.';};
+ window.renderMyWithdrawRequests=async function(){let box=$('myWithdrawRequests');if(!box||!authUser)return;let {data,error}=await sb.from('withdraw_requests').select('id,amount,method,status,created_at').eq('user_id',authUser.id).order('created_at',{ascending:false});if(error){box.textContent=msg(error);return;}box.innerHTML=data.length?data.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #30415d"><b>${r.id.slice(0,8)}</b> — ${money(r.amount)}<br><span>${r.method} · ${r.status==='pending'?'قيد المراجعة':r.status==='approved'?'تمت الموافقة':'مرفوض وتم رد المبلغ'}</span></div>`).join(''):'لا توجد طلبات سحب بعد.';};
+ window.walletDeposit=async function(){if(!authUser)return showView('login');let n=amount('walletAmount'),sender=$('senderWallet').value.trim(),file=$('depositReceipt').files?.[0],method=selectedWalletMethod||'Vodafone Cash';if(n<350||n>30000)return toast('المبلغ يجب أن يكون بين 350 و30,000 جنيه');if(!/^01[0-9]{9}$/.test(sender))return toast('اكتب رقم المحفظة المرسل منها بشكل صحيح');if(!file)return toast('ارفع صورة إيصال التحويل أولاً');if(!['image/jpeg','image/png'].includes(file.type)||file.size>5*1024*1024)return toast('اختر صورة JPG أو PNG لا تتجاوز 5 ميجابايت');
+  const path=authUser.id+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_');let up=await sb.storage.from('deposit-receipts').upload(path,file,{contentType:file.type,upsert:false});if(up.error)return toast(msg(up.error));let res=await sb.rpc('submit_deposit_request',{p_amount:n,p_method:method,p_sender_wallet:sender,p_receipt_path:path});if(res.error){await sb.storage.from('deposit-receipts').remove([path]);return toast(msg(res.error));}$('walletResult').textContent='تم إرسال طلب الإيداع للمراجعة. لن يُضاف أي مبلغ قبل موافقة الأدمن.';$('walletAmount').value='';$('senderWallet').value='';$('depositReceipt').value='';$('receiptPreview').innerHTML='';depositReceiptData='';await renderMyRequests();toast('تم إرسال الطلب');
+ };
+ window.withdrawDemo=async function(){if(!authUser)return showView('login');let n=amount('withdrawAmount'),wallet=$('withdrawWallet').value.trim(),method=$('withdrawMethod').value;if(n<10)return toast('الحد الأدنى للسحب 10 جنيه');if(n>Number(profile?.balance||0))return toast('الرصيد غير كافٍ');let {error}=await sb.rpc('submit_withdraw_request',{p_amount:n,p_method:method,p_receiver_wallet:wallet});if(error)return toast(msg(error));await refreshProfile();await renderMyWithdrawRequests();$('withdrawAmount').value='';$('withdrawWallet').value='';$('withdrawStatus').textContent='تم إرسال طلب السحب وخصم المبلغ مؤقتاً من رصيدك الافتراضي.';toast('تم إرسال طلب السحب');};
+ // Important: game rounds are visual demo only. Game winnings are not credited to the shared database.
+ window.addEventListener('focus',async()=>{if(authUser){try{await refreshProfile();await loadLists();}catch(e){console.warn(e);}}});
+ sb.auth.onAuthStateChange(async(_event,session)=>{authUser=session?.user||null;if(authUser){try{await refreshProfile();}catch(e){console.warn(e);}}else{profile=null;balance=0;save();}});
+ (async()=>{const {data}=await sb.auth.getSession();authUser=data.session?.user||null;if(authUser){try{await refreshProfile();document.body.classList.remove('auth-screen');showView('home');await loadLists();}catch(e){console.warn(e);await sb.auth.signOut();authUser=null;}}else{document.body.classList.add('auth-screen');showView('login');authMode('register');save();}})();
+})();
+</script>
+</body></html>
