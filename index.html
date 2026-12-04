@@ -249,7 +249,7 @@ body.auth-screen main { min-height:calc(100vh - 70px); }
   </div>
   <div id="quickCredentials" style="display:none">
    <h2>تم إنشاء حسابك بنجاح</h2>
-   <p class="login-hint">احفظ بيانات الدخول دي في مكان آمن قبل المتابعة</p>
+   <p class="login-hint">احفظ بيانات الدخول دي في مكان آمن. الحساب ده مش مربوط ببريد لاستعادة كلمة المرور.</p>
    <label>رقم الحساب (ID)</label>
    <div class="credential-value"><b id="quickAccountId"></b><button type="button" onclick="copyQuickCredential('quickAccountId')">نسخ</button></div>
    <label>كلمة المرور</label>
@@ -262,6 +262,7 @@ body.auth-screen main { min-height:calc(100vh - 70px); }
    <label id="registerIdentityLabel">اسم المستخدم</label><input id="regUser" placeholder="اسم المستخدم" autocomplete="username">
    <label>كلمة المرور</label><input id="regPass" type="password" placeholder="6 أحرف على الأقل" autocomplete="new-password">
    <label>تأكيد كلمة المرور</label><input id="regConfirm" type="password" placeholder="أعد كتابة كلمة المرور" autocomplete="new-password">
+   <div id="phoneOtpBox" style="display:none;margin-top:12px"><label>كود التأكيد المرسل برسالة SMS</label><input id="phoneSignupOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="اكتب كود التأكيد"><button class="btn" type="button" style="width:100%;margin-top:10px" onclick="verifyPhoneSignup()">تأكيد رقم الهاتف</button></div>
    <button class="btn green" style="width:100%;margin-top:16px" onclick="registerDemo()">إنشاء الحساب</button>
    <div class="auth-footer"><button onclick="backToRegisterChoices()">العودة لخيارات التسجيل</button></div>
   </div>
@@ -520,8 +521,8 @@ window.addEventListener('focus',()=>{if(currentUser()){let us=readUsers();if(us[
 function userBalance(name){let users=readUsers();return Number(users[name]?.balance??0)}
 function setUserBalance(name,val){let users=readUsers();if(!users[name])return;users[name].balance=Math.max(0,Number(val)||0);writeUsers(users);if(currentUser()===name){balance=users[name].balance;save()}}
 let registrationMethod='username';
-function authMode(mode){let isReg=mode==='register';document.getElementById('loginFields').style.display=isReg?'none':'block';document.getElementById('registerFields').style.display='none';document.getElementById('registerChoices').style.display=isReg?'block':'none';document.getElementById('quickCredentials').style.display='none';document.getElementById('tabLogin').classList.toggle('selected',!isReg);document.getElementById('tabRegister').classList.toggle('selected',isReg);document.getElementById('loginError').textContent=''}
-function selectRegisterMethod(method){registrationMethod=method;document.getElementById('registerChoices').style.display='none';document.getElementById('quickCredentials').style.display='none';document.getElementById('registerFields').style.display='block';document.getElementById('registerFormTitle').textContent=method==='email'?'التسجيل بالبريد الإلكتروني':'التسجيل برقم الهاتف';document.getElementById('registerIdentityLabel').textContent=method==='email'?'البريد الإلكتروني':'رقم الهاتف';document.getElementById('regUser').placeholder=method==='email'?'name@example.com':'01xxxxxxxxx';document.getElementById('regUser').value='';document.getElementById('regPass').value='';document.getElementById('regConfirm').value='';document.getElementById('loginError').textContent=''}
+function authMode(mode){let isReg=mode==='register';document.getElementById('loginFields').style.display=isReg?'none':'block';document.getElementById('registerFields').style.display='none';document.getElementById('registerChoices').style.display=isReg?'block':'none';document.getElementById('quickCredentials').style.display='none';document.getElementById('phoneOtpBox').style.display='none';document.getElementById('tabLogin').classList.toggle('selected',!isReg);document.getElementById('tabRegister').classList.toggle('selected',isReg);document.getElementById('loginError').textContent=''}
+function selectRegisterMethod(method){registrationMethod=method;document.getElementById('registerChoices').style.display='none';document.getElementById('quickCredentials').style.display='none';document.getElementById('registerFields').style.display='block';document.getElementById('phoneOtpBox').style.display='none';document.getElementById('registerFormTitle').textContent=method==='email'?'التسجيل بالبريد الإلكتروني':'التسجيل برقم الهاتف';document.getElementById('registerIdentityLabel').textContent=method==='email'?'البريد الإلكتروني':'رقم الهاتف';document.getElementById('regUser').placeholder=method==='email'?'name@example.com':'01xxxxxxxxx';document.getElementById('regUser').value='';document.getElementById('regPass').value='';document.getElementById('regConfirm').value='';document.getElementById('phoneSignupOtp').value='';document.getElementById('loginError').textContent=''}
 function backToRegisterChoices(){document.getElementById('registerFields').style.display='none';document.getElementById('quickCredentials').style.display='none';document.getElementById('registerChoices').style.display='block';document.getElementById('loginError').textContent=''}
 let pendingQuickAccount=null;
 function quickRegister(){
@@ -576,34 +577,93 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
 (()=>{
  const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ');
  window.hackibetSupabase=sb; let authUser=null, profile=null;
- const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; }, msg=e=>e?.message||'حصل خطأ، حاول مرة أخرى';
+ const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; };
+ let signupInProgress=false;
+ const msg=e=>{
+  const raw=String(e?.message||'');
+  if(/email rate limit exceeded|over_email_send_rate_limit/i.test(raw)) return 'تم إيقاف إرسال رسائل التأكيد مؤقتًا بسبب كثرة المحاولات. لا تجرب بريدًا جديدًا الآن. انتظر تجدد الحد أو إعداد خدمة بريد موثوقة.';
+  if(/phone signups are disabled/i.test(raw)) return 'التسجيل برقم الهاتف غير مفعل حاليًا؛ يلزم إعداد خدمة رسائل SMS أولًا. استخدم البريد الإلكتروني مؤقتًا.';
+  return raw||'حصل خطأ، حاول مرة أخرى';
+ };
  const phoneE164=v=>{let n=String(v||'').replace(/\D/g,''); if(n.startsWith('0'))n='20'+n.slice(1); if(!n.startsWith('20'))n='20'+n; return '+'+n;};
  window.currentUser=()=>authUser?.id||'';
- window.save=function(){ if(!$('balance'))return; $('balance').textContent=money(balance); $('accountBalance').textContent=money(balance); $('accountUsername').textContent=profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
+ window.save=function(){ if(!$('balance'))return; $('balance').textContent=money(balance); $('accountBalance').textContent=money(balance); $('accountUsername').textContent=authUser?.user_metadata?.username||profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
  async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; profile=data; balance=Number(data.balance||0); save(); }
  async function loadLists(){ if(!authUser)return; await Promise.all([renderMyRequests(),renderMyWithdrawRequests()]); }
+ let pendingPhoneSignup=null;
+ const normalizeEgyptPhone=value=>{let n=String(value||'').replace(/\D/g,'');if(/^01[0-9]{9}$/.test(n))return '+20'+n.slice(1);if(/^201[0-9]{9}$/.test(n))return '+'+n;if(/^\+201[0-9]{9}$/.test(String(value||'').trim()))return String(value).trim();return null;};
+ const quickEmailForId=id=>id+'@quick.hackibet.invalid';
+ async function finishSignup(user,successText){
+  authUser=user;
+  try{await refreshProfile();}catch(e){return err('الحساب اتعمل لكن ملف المستخدم لم يجهز. حاول تسجيل الدخول بعد دقيقة. '+msg(e));}
+  $('login').classList.remove('active');showView('home');await loadLists();toast(successText);
+ }
  window.registerDemo=async function(){
+  if(signupInProgress)return;
   let identity=$('regUser').value.trim(),pw=$('regPass').value,cf=$('regConfirm').value;
-  if(pw.length<6)return err('كلمة المرور يجب أن تكون 6 أحرف على الأقل'); if(pw!==cf)return err('كلمتا المرور غير متطابقتين');
-  let payload={password:pw};
-  if(registrationMethod==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity))return err('اكتب بريدًا إلكترونيًا صحيحًا'); payload.email=identity;}
-  else if(registrationMethod==='phone'){if(!/^01[0-9]{9}$/.test(identity))return err('اكتب رقم هاتف مصريًا صحيحًا');payload.phone=phoneE164(identity);}
-  else return err('اختار التسجيل بالبريد الإلكتروني أو رقم الهاتف');
-  err('جارٍ إنشاء الحساب...'); const {data,error}=await sb.auth.signUp({ ...payload, options:{data:{username:identity}} });
-  if(error)return err(msg(error));
-  if(!data.session){err(registrationMethod==='email'?'تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع وسجّل الدخول.':'تم إرسال رمز التأكيد إلى هاتفك. أكّد الرقم من رسالة SMS ثم سجّل الدخول.');return;}
-  authUser=data.user; try{await refreshProfile();}catch(e){return err('الحساب اتعمل، لكن ملف المستخدم لم يجهز بعد. سجّل الدخول بعد دقيقة. '+msg(e));}
-  $('login').classList.remove('active'); showView('home'); toast('تم إنشاء الحساب بنجاح');
+  if(pw.length<6)return err('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+  if(pw!==cf)return err('كلمتا المرور غير متطابقتين');
+  let payload={password:pw},metadata={};
+  if(registrationMethod==='email'){
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity))return err('اكتب بريدًا إلكترونيًا صحيحًا');
+   payload.email=identity.toLowerCase();metadata.username=identity.toLowerCase();
+  }else if(registrationMethod==='phone'){
+   let phone=normalizeEgyptPhone(identity);if(!phone)return err('اكتب رقم هاتف مصريًا صحيحًا مثل 01012345678');
+   payload.phone=phone;metadata.username=phone;
+  }else return err('اختار طريقة تسجيل صحيحة');
+  signupInProgress=true;err('جارٍ إنشاء الحساب...');
+  try{
+   const {data,error}=await sb.auth.signUp({...payload,options:{data:metadata}});
+   if(error)return err(msg(error));
+   if(data.session){pendingPhoneSignup=null;return await finishSignup(data.user,'تم إنشاء الحساب بنجاح');}
+   if(registrationMethod==='phone'){
+    pendingPhoneSignup=payload.phone;$('phoneOtpBox').style.display='block';
+    return err('تم طلب كود تأكيد الهاتف. لو لم تصل رسالة، يلزم تفعيل مزود SMS في Supabase.');
+   }
+   return err('الحساب اتعمل لكن لم يتم تسجيل الدخول تلقائيًا. تأكد أن تأكيد البريد الإلكتروني متوقف في Supabase، ثم جرّب الدخول.');
+  }catch(e){err(msg(e));}
+  finally{signupInProgress=false;}
+ };
+ window.verifyPhoneSignup=async function(){
+  if(!pendingPhoneSignup)return err('اطلب إنشاء الحساب برقم الهاتف أولاً');
+  let token=$('phoneSignupOtp').value.trim();if(!/^\d{6}$/.test(token))return err('اكتب كود SMS المكوّن من 6 أرقام');
+  err('جارٍ تأكيد رقم الهاتف...');
+  const {data,error}=await sb.auth.verifyOtp({phone:pendingPhoneSignup,token,type:'sms'});
+  if(error)return err(msg(error));pendingPhoneSignup=null;await finishSignup(data.user,'تم تأكيد الهاتف وإنشاء الحساب');
  };
  window.demoLogin=async function(){
-  let identity=$('loginUser').value.trim(),pw=$('loginPass').value; if(!identity||!pw)return err('اكتب بيانات الدخول وكلمة المرور');
-  let creds=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)?{email:identity,password:pw}:{phone:phoneE164(identity),password:pw};
-  const {data,error}=await sb.auth.signInWithPassword(creds); if(error)return err(msg(error)); authUser=data.user;
-  try{await refreshProfile();}catch(e){await sb.auth.signOut();authUser=null;return err('لم يتم العثور على ملف الحساب. تواصل مع الدعم. '+msg(e));}
-  $('login').classList.remove('active'); showView('home'); await loadLists(); toast('أهلاً بك');
+  let identity=$('loginUser').value.trim(),pw=$('loginPass').value;if(!identity||!pw)return err('اكتب بيانات الدخول وكلمة المرور');
+  let creds;
+  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity))creds={email:identity.toLowerCase(),password:pw};
+  else if(/^\d{9}$/.test(identity))creds={email:quickEmailForId(identity),password:pw};
+  else{let phone=normalizeEgyptPhone(identity);if(!phone)return err('اكتب بريدًا صحيحًا أو ID من 9 أرقام أو رقم هاتف مصري');creds={phone,password:pw};}
+  const {data,error}=await sb.auth.signInWithPassword(creds);if(error)return err('بيانات الدخول غير صحيحة أو الحساب لم يتم تأكيده');
+  authUser=data.user;try{await refreshProfile();}catch(e){await sb.auth.signOut();authUser=null;return err('لم يتم العثور على ملف الحساب. '+msg(e));}
+  $('login').classList.remove('active');showView('home');await loadLists();toast('أهلاً بك');
  };
- window.quickRegister=function(){err('التسجيل بنقرة واحدة غير متاح مع قاعدة البيانات. استخدم البريد الإلكتروني أو رقم الهاتف للحفاظ على أمان الحساب.');};
- window.logoutDemo=async function(){await sb.auth.signOut();authUser=null;profile=null;balance=0;document.body.classList.add('auth-screen');showView('login');authMode('login');save();};
+ window.quickRegister=async function(){
+  if(signupInProgress)return;signupInProgress=true;err('جارٍ إنشاء حسابك...');
+  try{
+   const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+   for(let attempt=0;attempt<5;attempt++){
+    const bytes=crypto.getRandomValues(new Uint8Array(12));
+    const id=String(100000000+((bytes[0]*16777216+bytes[1]*65536+bytes[2]*256+bytes[3])%900000000));
+    const pass=Array.from(bytes.slice(2),b=>chars[b%chars.length]).join('');
+    const {data,error}=await sb.auth.signUp({email:quickEmailForId(id),password:pass,options:{data:{username:id,account_type:'quick_id'}}});
+    if(error){if(/already|registered|exists/i.test(error.message||''))continue;return err(msg(error));}
+    if(!data.session)return err('حساب ID يحتاج إيقاف تأكيد البريد في إعدادات Supabase حتى يدخل مباشرة. لم أعرض بيانات غير مفعّلة.');
+    authUser=data.user;
+    try{await refreshProfile();}catch(e){await sb.auth.signOut();authUser=null;return err('الحساب اتعمل لكن ملف المستخدم لم يجهز. '+msg(e));}
+    pendingQuickAccount={id,password:pass};
+    $('registerChoices').style.display='none';$('registerFields').style.display='none';$('quickAccountId').textContent=id;$('quickAccountPassword').textContent=pass;$('quickCredentials').style.display='block';$('loginError').textContent='';
+    return;
+   }
+   err('تعذر إنشاء ID فريد الآن. حاول مرة أخرى.');
+  }catch(e){err(msg(e));}
+  finally{signupInProgress=false;}
+ };
+ window.enterQuickAccount=async function(){if(!pendingQuickAccount||!authUser)return err('أنشئ الحساب واحفظ بياناته أولاً');pendingQuickAccount=null;$('login').classList.remove('active');showView('home');await loadLists();toast('تم تسجيل الدخول إلى حسابك');};
+  window.logoutDemo=async function(){await sb.auth.signOut();authUser=null;profile=null;balance=0;document.body.classList.add('auth-screen');showView('login');authMode('login');save();};
  window.renderMyRequests=async function(){let box=$('myDepositRequests');if(!box||!authUser)return;let {data,error}=await sb.from('deposit_requests').select('id,amount,method,status,created_at').eq('user_id',authUser.id).order('created_at',{ascending:false});if(error){box.textContent=msg(error);return;}box.innerHTML=data.length?data.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #30415d"><b>${r.id.slice(0,8)}</b> — ${money(r.amount)}<br><span>${r.method} · ${r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض'}</span></div>`).join(''):'لا توجد طلبات بعد.';};
  window.renderMyWithdrawRequests=async function(){let box=$('myWithdrawRequests');if(!box||!authUser)return;let {data,error}=await sb.from('withdraw_requests').select('id,amount,method,status,created_at').eq('user_id',authUser.id).order('created_at',{ascending:false});if(error){box.textContent=msg(error);return;}box.innerHTML=data.length?data.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #30415d"><b>${r.id.slice(0,8)}</b> — ${money(r.amount)}<br><span>${r.method} · ${r.status==='pending'?'قيد المراجعة':r.status==='approved'?'تمت الموافقة':'مرفوض وتم رد المبلغ'}</span></div>`).join(''):'لا توجد طلبات سحب بعد.';};
  window.walletDeposit=async function(){if(!authUser)return showView('login');let n=amount('walletAmount'),sender=$('senderWallet').value.trim(),file=$('depositReceipt').files?.[0],method=selectedWalletMethod||'Vodafone Cash';if(n<350||n>30000)return toast('المبلغ يجب أن يكون بين 350 و30,000 جنيه');if(!/^01[0-9]{9}$/.test(sender))return toast('اكتب رقم المحفظة المرسل منها بشكل صحيح');if(!file)return toast('ارفع صورة إيصال التحويل أولاً');if(!['image/jpeg','image/png'].includes(file.type)||file.size>5*1024*1024)return toast('اختر صورة JPG أو PNG لا تتجاوز 5 ميجابايت');
