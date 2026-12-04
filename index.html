@@ -648,8 +648,25 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
   $('login').classList.remove('active');showView('home');await loadLists();toast('أهلاً بك');
  };
  window.quickRegister=async function(){
-  if(signupInProgress)return;signupInProgress=true;err('جارٍ إنشاء حسابك...');
+  if(signupInProgress)return;
+  // Keep the one-click flow on the registration screen: never send the user
+  // straight into the game before displaying the new account credentials.
+  pendingQuickAccount=null;
+  $('quickCredentials').style.display='none';
+  $('registerChoices').style.display='block';
+  $('registerFields').style.display='none';
+  showView('login');
+  authMode('register');
+  signupInProgress=true;
+  err('جارٍ إنشاء حسابك...');
   try{
+   // If a stale session exists while the registration form is open, clear it
+   // so the newly-created ID is not confused with the previous account.
+   if(authUser){
+    const {error:signOutError}=await sb.auth.signOut();
+    if(signOutError)return err(msg(signOutError));
+    authUser=null;profile=null;balance=0;save();
+   }
    const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
    for(let attempt=0;attempt<5;attempt++){
     const bytes=crypto.getRandomValues(new Uint8Array(12));
@@ -661,7 +678,14 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
     authUser=data.user;
     try{await refreshProfile();}catch(e){await sb.auth.signOut();authUser=null;return err('الحساب اتعمل لكن ملف المستخدم لم يجهز. '+msg(e));}
     pendingQuickAccount={id,password:pass};
-    $('registerChoices').style.display='none';$('registerFields').style.display='none';$('quickAccountId').textContent=id;$('quickAccountPassword').textContent=pass;$('quickCredentials').style.display='block';$('loginError').textContent='';
+    // Show both credentials first. The user must explicitly confirm before
+    // entering the game via enterQuickAccount().
+    $('registerChoices').style.display='none';
+    $('registerFields').style.display='none';
+    $('quickAccountId').textContent=id;
+    $('quickAccountPassword').textContent=pass;
+    $('quickCredentials').style.display='block';
+    $('loginError').textContent='';
     return;
    }
    err('تعذر إنشاء ID فريد الآن. حاول مرة أخرى.');
