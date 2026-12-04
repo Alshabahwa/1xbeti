@@ -574,7 +574,7 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
- const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS-8-0gMIXBUg_rXRixAHZ');
+ const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ');
  window.hackibetSupabase=sb; let authUser=null, profile=null;
  const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; }, msg=e=>e?.message||'حصل خطأ، حاول مرة أخرى';
  const phoneE164=v=>{let n=String(v||'').replace(/\D/g,''); if(n.startsWith('0'))n='20'+n.slice(1); if(!n.startsWith('20'))n='20'+n; return '+'+n;};
@@ -610,13 +610,7 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
   const path=authUser.id+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_');let up=await sb.storage.from('deposit-receipts').upload(path,file,{contentType:file.type,upsert:false});if(up.error)return toast(msg(up.error));let res=await sb.rpc('submit_deposit_request',{p_amount:n,p_method:method,p_sender_wallet:sender,p_receipt_path:path});if(res.error){await sb.storage.from('deposit-receipts').remove([path]);return toast(msg(res.error));}$('walletResult').textContent='تم إرسال طلب الإيداع للمراجعة. لن يُضاف أي مبلغ قبل موافقة الأدمن.';$('walletAmount').value='';$('senderWallet').value='';$('depositReceipt').value='';$('receiptPreview').innerHTML='';depositReceiptData='';await renderMyRequests();toast('تم إرسال الطلب');
  };
  window.withdrawDemo=async function(){if(!authUser)return showView('login');let n=amount('withdrawAmount'),wallet=$('withdrawWallet').value.trim(),method=$('withdrawMethod').value;if(n<10)return toast('الحد الأدنى للسحب 10 جنيه');if(n>Number(profile?.balance||0))return toast('الرصيد غير كافٍ');let {error}=await sb.rpc('submit_withdraw_request',{p_amount:n,p_method:method,p_receiver_wallet:wallet});if(error)return toast(msg(error));await refreshProfile();await renderMyWithdrawRequests();$('withdrawAmount').value='';$('withdrawWallet').value='';$('withdrawStatus').textContent='تم إرسال طلب السحب وخصم المبلغ مؤقتاً من رصيدك الافتراضي.';toast('تم إرسال طلب السحب');};
- // Wallet safety: game rounds are visual-only until server-side settlement is implemented.
- // Prevent local-only bets/wins from changing the shared wallet display.
- const gameNotice='اللعب متوقف مؤقتاً؛ رصيد الحساب لا يتغير من الألعاب في هذه النسخة.';
- window.joinPlane=window.queuePlane=window.planeAction=window.cashPlane=window.cashPlane2=function(){toast(gameNotice);};
- window.startApple=window.cashApple=window.pickApple=function(){toast(gameNotice);};
- window.toggleAuto=function(){toast(gameNotice);};
- ['appleStatus','planeStatus'].forEach(id=>{const el=$(id);if(el)el.textContent=gameNotice;});
+ // Important: game rounds are visual demo only. Game winnings are not credited to the shared database.
  window.addEventListener('focus',async()=>{if(authUser){try{await refreshProfile();await loadLists();}catch(e){console.warn(e);}}});
  sb.auth.onAuthStateChange(async(_event,session)=>{authUser=session?.user||null;if(authUser){try{await refreshProfile();}catch(e){console.warn(e);}}else{profile=null;balance=0;save();}});
  (async()=>{const {data}=await sb.auth.getSession();authUser=data.session?.user||null;if(authUser){try{await refreshProfile();document.body.classList.remove('auth-screen');showView('home');await loadLists();}catch(e){console.warn(e);await sb.auth.signOut();authUser=null;}}else{document.body.classList.add('auth-screen');showView('login');authMode('register');save();}})();
