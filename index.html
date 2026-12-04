@@ -590,7 +590,7 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
- const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ');
+ const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ',{auth:{storageKey:'hackibet-game-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  window.hackibetSupabase=sb; let authUser=null, profile=null;
  const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; };
  let signupInProgress=false;
