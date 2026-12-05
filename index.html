@@ -813,7 +813,7 @@ function toggleFavorite(el){
  const phoneE164=v=>{let n=String(v||'').replace(/\D/g,''); if(n.startsWith('0'))n='20'+n.slice(1); if(!n.startsWith('20'))n='20'+n; return '+'+n;};
  window.currentUser=()=>authUser?.id||'';
  window.save=function(){ if(!$('balance'))return; const formatted=money(balance); $('balance').textContent=formatted; $('accountBalance').textContent=formatted; const homeBalance=$('homeBalance'); if(homeBalance)homeBalance.textContent=formatted; const planeBalance=$('planeBalanceValue'); if(planeBalance)planeBalance.textContent=formatted; $('accountUsername').textContent=authUser?.user_metadata?.username||profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
- async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; profile=data; balance=Number(data.balance||0); save(); return balance; }
+ async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; if(data.role==='admin'){profile=null;balance=0;throw new Error('هذا حساب إدارة ولا يمكن استخدامه في صفحة المستخدم. سجّل خروجك من صفحة الأدمن ثم ادخل بحساب لاعب.');} profile=data; balance=Number(data.balance||0); save(); return balance; }
  window.refreshWalletBalance=refreshProfile;
  async function loadLists(){ if(!authUser)return; await Promise.all([renderMyRequests(),renderMyWithdrawRequests()]); }
  const normalizeEgyptPhone=value=>{let n=String(value||'').replace(/\D/g,'');if(/^01[0-9]{9}$/.test(n))return '+20'+n.slice(1);if(/^201[0-9]{9}$/.test(n))return '+'+n;if(/^\+201[0-9]{9}$/.test(String(value||'').trim()))return String(value).trim();return null;};
@@ -890,7 +890,7 @@ function toggleFavorite(el){
  // Refresh the authoritative profile balance when the user returns to the page.
  window.addEventListener('focus',async()=>{if(authUser){try{await refreshProfile();await loadLists();}catch(e){console.warn(e);}}});
  document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&authUser){try{await refreshProfile();}catch(e){console.warn(e);}}});
- sb.auth.onAuthStateChange(async(_event,session)=>{authUser=session?.user||null;if(authUser){try{await refreshProfile();}catch(e){console.warn(e);}}else{profile=null;balance=0;save();}});
+ sb.auth.onAuthStateChange((_event,session)=>{authUser=session?.user||null;if(authUser){Promise.resolve().then(async()=>{try{await refreshProfile();}catch(e){if(/حساب إدارة/.test(String(e?.message||''))){authUser=null;profile=null;balance=0;document.body.classList.add('auth-screen');showView('login');authMode('login');await sb.auth.signOut();err('هذا حساب الأدمن، وليس حساب لاعب. ادخل بحساب اللاعب الجديد.');}else{console.warn(e);}}});}else{profile=null;balance=0;save();}});
  (async()=>{const {data}=await sb.auth.getSession();authUser=data.session?.user||null;if(authUser){try{await refreshProfile();document.body.classList.remove('auth-screen');showView('home');await loadLists();}catch(e){console.warn(e);await sb.auth.signOut();authUser=null;}}else{document.body.classList.add('auth-screen');showView('login');authMode('register');save();}})();
 })();
 </script>
