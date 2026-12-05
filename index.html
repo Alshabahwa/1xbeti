@@ -493,7 +493,7 @@ body:not(.auth-screen) #plane.view.active{background:linear-gradient(180deg,#0c1
 <div class="plane-wallet" aria-live="polite"><span>رصيدك الحالي</span><strong id="planeBalanceValue">0.00 ج.م</strong><small>يتحدث تلقائيًا بعد تسوية الجولة</small></div>
 <div class="crash-stage">
  <div class="crash-grid"></div>
- <div class="crash-point"><small id="planeForecastLabel">توقع عشوائي للجولة القادمة</small><b id="planeCrashPoint">—</b></div>
+ <div class="crash-point"><small id="planeForecastLabel">النتيجة الفعلية بعد انتهاء الجولة</small><b id="planeCrashPoint">—</b></div>
  <div class="flight-number" id="planeMult">1.00x</div>
  <svg class="flight-svg" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">
   <defs><linearGradient id="flightLine" x1="0" x2="1"><stop offset="0" stop-color="#ffe22b"/><stop offset="1" stop-color="#ff7b16"/></linearGradient></defs>
@@ -596,9 +596,11 @@ function setBet(slot,n){document.getElementById(slot?'planeBet2':'planeBet').val
 function toggleAuto(slot){planeAuto[slot]=!planeAuto[slot];toast(planeAuto[slot]?'اللعب التلقائي التجريبي مفعّل':'تم إيقاف اللعب التلقائي')}
 function planeUi(){
  document.getElementById('planeMult').textContent=planeX.toFixed(2)+'x';
- let shown=planeNextCrash||planeCrash;
+ // لا نعرض توقعًا عشوائيًا من المتصفح على أنه نتيجة الجولة.
+ // تظهر نقطة الانفجار الفعلية فقط بعد أن يؤكدها الخادم عند انتهاء الجولة.
+ const shown=!planeLive&&planeCrash>0?planeCrash:0;
  document.getElementById('planeCrashPoint').textContent=shown?shown.toFixed(2)+'x':'—';
- document.getElementById('planeForecastLabel').textContent=planeLive?'النتيجة تُحسم من قاعدة البيانات':'توقع الجولة القادمة';
+ document.getElementById('planeForecastLabel').textContent=planeLive?'نقطة الانفجار غير معلنة':'النتيجة الفعلية تظهر بعد انتهاء الجولة';
  document.getElementById('planeIcon').style.left=Math.min(76,8+(planeX-1)*13)+'%';
  document.getElementById('planeIcon').style.bottom=Math.min(75,14+(planeX-1)*10)+'%';
  document.getElementById('flightPath').style.strokeDasharray='900';
@@ -650,16 +652,27 @@ async function queuePlane(slot){
  }
  catch(e){toast(e.message||'تعذر تسجيل الرهان');}
 }
+let planeCountdownRun=0,planeCountdownTarget=0;
 function startPlaneCountdown(targetTime){
- clearInterval(planeCountdownTimer);
+ if(planeLive)return;
  const target=Number(targetTime)||Date.now()+5000;
- planeNextCrash=Number((1.35+Math.random()*28.65).toFixed(2));planeUi();
+ // Ignore duplicate requests for the same countdown instead of restarting it.
+ if(planeCountdownTimer&&Math.abs(target-planeCountdownTarget)<250)return;
+ clearInterval(planeCountdownTimer);
+ planeCountdownTimer=null;
+ planeCountdownTarget=target;
+ const run=++planeCountdownRun;
+ planeNextCrash=0;planeCrash=0;planeUi();
  const tick=()=>{
+  // A cleared timer can still have a queued callback; discard stale callbacks.
+  if(run!==planeCountdownRun||planeLive)return;
   const remaining=Math.max(0,Math.ceil((target-Date.now())/1000));
   planeCountdown=remaining;
   document.getElementById('planeStatus').textContent=remaining>0?'بداية الجولة خلال '+remaining+' ثوانٍ':'بدء الجولة...';
   if(Date.now()>=target){
-   clearInterval(planeCountdownTimer);planeCountdownTimer=null;
+   if(run!==planeCountdownRun||planeLive)return;
+   clearInterval(planeCountdownTimer);planeCountdownTimer=null;planeCountdownTarget=0;
+   planeCountdownRun++;
    [0,1].forEach(i=>{
     if(planeQueued[i]){planeQueued[i]=false;let b=document.getElementById(i?'planeStart2':'planeStart');b.disabled=false;b.textContent='سحب';document.getElementById(i?'planeCash2':'planeCash').disabled=false}
    });
@@ -667,18 +680,18 @@ function startPlaneCountdown(targetTime){
   }
  };
  tick();
- planeCountdownTimer=setInterval(tick,50);
+ if(run===planeCountdownRun&&!planeLive)planeCountdownTimer=setInterval(tick,100);
 }
 function startPlaneLoop(){
  if(planeLoopStarted)return;planeLoopStarted=true;
- function countdown(){if(planeLive)return;planeStartTime=0;startPlaneCountdown(Date.now()+5000);}
+ function countdown(){if(planeLive||planeCountdownTimer)return;planeStartTime=0;startPlaneCountdown(Date.now()+5000);}
  countdown();
  window.planeNextRound=countdown;
 }
-function beginPlane(targetTime){if(planeLive)return;planeLive=true;planeX=1;syncPlaneBetButtons();planeCrash=planeNextCrash||Number((1.35+Math.random()*28.65).toFixed(2));planeNextCrash=0;planeStartTime=Number(targetTime)||planeStartTime||Date.now();document.getElementById('planeStatus').textContent='الطيارة في الجو';document.getElementById('planeResult').textContent='بدأت الجولة — اسحب قبل الانفجار';planeUi();clearInterval(planeTimer);clearInterval(planePollTimer);planeTimer=setInterval(()=>{const rawMultiplier=Math.exp(Math.max(0,(Date.now()-planeStartTime)/1000)*.08);planeX=Math.floor(rawMultiplier*100)/100;planeUi();[0,1].forEach(i=>{let chk=document.getElementById(i?'planeAutoCash2':'planeAutoCash');let at=Number(document.getElementById(i?'planeAutoAt2':'planeAutoAt').value)||2;if(planeJoined[i]&&chk.checked&&planeX>=at)cashSlot(i,Number(at.toFixed(2)));});if(!planeRoundIds.some(Boolean)&&planeX>=planeCrash)crashPlane();},50);planePollTimer=setInterval(async()=>{if(planePollBusy||!planeRoundIds.some(Boolean))return;planePollBusy=true;try{const id=planeRoundIds.find(Boolean);const r=await gameRpc('settle_plane_round',{p_round_id:id});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeX);await crashPlane();}}catch(e){console.warn('plane settlement check',e);}finally{planePollBusy=false;}},250)}
+function beginPlane(targetTime){if(planeLive)return;planeLive=true;planeX=1;syncPlaneBetButtons();planeCrash=Number((1.35+Math.random()*28.65).toFixed(2));planeNextCrash=0;planeStartTime=Number(targetTime)||planeStartTime||Date.now();document.getElementById('planeStatus').textContent='الطيارة في الجو';document.getElementById('planeResult').textContent='بدأت الجولة — اسحب قبل الانفجار';planeUi();clearInterval(planeTimer);clearInterval(planePollTimer);planeTimer=setInterval(()=>{const rawMultiplier=Math.exp(Math.max(0,(Date.now()-planeStartTime)/1000)*.08);planeX=Math.floor(rawMultiplier*100)/100;planeUi();[0,1].forEach(i=>{let chk=document.getElementById(i?'planeAutoCash2':'planeAutoCash');let at=Number(document.getElementById(i?'planeAutoAt2':'planeAutoAt').value)||2;if(planeJoined[i]&&chk.checked&&planeX>=at)cashSlot(i,Number(at.toFixed(2)));});if(!planeRoundIds.some(Boolean)&&planeX>=planeCrash)crashPlane();},50);planePollTimer=setInterval(async()=>{if(planePollBusy||!planeRoundIds.some(Boolean))return;planePollBusy=true;try{const id=planeRoundIds.find(Boolean);const r=await gameRpc('settle_plane_round',{p_round_id:id});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeX);await crashPlane();}}catch(e){console.warn('plane settlement check',e);}finally{planePollBusy=false;}},250)}
 async function cashSlot(i,targetMultiplier=null){if(!planeLive||!planeJoined[i]||planeCashoutBusy[i])return;const requestedMultiplier=targetMultiplier===null?Math.floor(planeX*100)/100:Number(targetMultiplier);if(!Number.isFinite(requestedMultiplier)||requestedMultiplier<1)return;planeCashoutBusy[i]=true;try{const result=await gameRpc('cashout_plane_round',{p_round_id:planeRoundIds[i],p_multiplier:requestedMultiplier});planeJoined[i]=false;planeRoundIds[i]=null;document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').disabled=true;document.getElementById('planeResult').textContent=result.won?'تم تحصيل '+Number(result.payout).toFixed(2)+' جنيه عند x'+Number(result.multiplier).toFixed(2)+' وحفظه في رصيدك.':'انفجرت الطيارة قبل التحصيل؛ لم يتم إضافة ربح.';if(result.won)toast('تم إضافة '+Number(result.payout).toFixed(2)+' جنيه إلى رصيدك');else{planeCrash=Number(result.crash_multiplier||planeX);await crashPlane();}}catch(e){toast(e.message||'لم يتم التحصيل');}finally{planeCashoutBusy[i]=false;}}
 function cashPlane(){cashSlot(0)}function cashPlane2(){cashSlot(1)}
-async function crashPlane(){if(!planeLive)return;planeLive=false;clearInterval(planeTimer);clearInterval(planePollTimer);for(let i=0;i<2;i++){if(planeRoundIds[i]){try{const r=await gameRpc('settle_plane_round',{p_round_id:planeRoundIds[i]});if(r.status==='lost'){planeJoined[i]=false;planeRoundIds[i]=null;}}catch(e){console.warn(e);}}}document.getElementById('planeStatus').textContent='انتهت الجولة';document.getElementById('planeMult').textContent='انفجار!';document.getElementById('planeForecastLabel').textContent='نتيجة الجولة';document.getElementById('planeCrashPoint').textContent=planeCrash.toFixed(2)+'x';[0,1].forEach(i=>{if(planeJoined[i]){document.getElementById('planeResult').textContent='تمت تسوية الجولة من قاعدة البيانات.'}document.getElementById(i?'planeStart2':'planeStart').disabled=false;document.getElementById(i?'planeStart2':'planeStart').textContent='رهان';document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent='سحب الرصيد'});syncPlaneBetButtons();let hist=document.getElementById('planeHistory');let s=document.createElement('span');s.className=planeCrash>=2?'green':'red';s.textContent=planeCrash.toFixed(2)+'x';hist.prepend(s);while(hist.children.length>8)hist.lastChild.remove();planeX=planeCrash;planeUi();setTimeout(()=>{if(planeLoopStarted)window.planeNextRound&&window.planeNextRound()},1800)}
+async function crashPlane(){if(!planeLive)return;planeLive=false;clearInterval(planeTimer);clearInterval(planePollTimer);for(let i=0;i<2;i++){if(planeRoundIds[i]){try{const r=await gameRpc('settle_plane_round',{p_round_id:planeRoundIds[i]});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeCrash);planeJoined[i]=false;planeRoundIds[i]=null;}}catch(e){console.warn(e);}}}document.getElementById('planeStatus').textContent='انتهت الجولة';document.getElementById('planeMult').textContent='انفجار!';document.getElementById('planeForecastLabel').textContent='نتيجة الجولة';document.getElementById('planeCrashPoint').textContent=planeCrash.toFixed(2)+'x';[0,1].forEach(i=>{if(planeJoined[i]){document.getElementById('planeResult').textContent='تمت تسوية الجولة من قاعدة البيانات.'}document.getElementById(i?'planeStart2':'planeStart').disabled=false;document.getElementById(i?'planeStart2':'planeStart').textContent='رهان';document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent='سحب الرصيد'});syncPlaneBetButtons();let hist=document.getElementById('planeHistory');let s=document.createElement('span');s.className=planeCrash>=2?'green':'red';s.textContent=planeCrash.toFixed(2)+'x';hist.prepend(s);while(hist.children.length>8)hist.lastChild.remove();planeX=planeCrash;planeUi();setTimeout(()=>{if(planeLoopStarted)window.planeNextRound&&window.planeNextRound()},1800)}
 let appleActive=false,appleBet=0,appleStep=0,appleMult=1,appleSafe=[],appleRoundId=null;
 async function gameRpc(name,args){const client=window.hackibetSupabase;if(!client)throw new Error('الاتصال بقاعدة البيانات غير جاهز');const {data,error}=await client.rpc(name,args);if(error)throw error;if(data&&data.balance!==undefined){balance=Number(data.balance);save()}if(typeof window.refreshWalletBalance==='function'){await window.refreshWalletBalance()}return data;}
 function drawApple(){let g=document.getElementById('appleGrid');g.innerHTML='';for(let i=0;i<10;i++){let b=document.createElement('button');b.className='apple-cell';b.textContent='?';b.onclick=()=>pickApple(i,b);g.appendChild(b)}}
