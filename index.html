@@ -286,7 +286,6 @@ body:not(.auth-screen) input,body:not(.auth-screen) select{background:#fff;color
 .reference-art{height:220px}
 @media(max-width:600px){.reference-art{height:170px}}
 @media(max-width:390px){.reference-art{height:155px}}
-#plane .crash-point small{display:none!important}
 
 
 /* Readability refinement: stronger text contrast on light screens only */
@@ -391,6 +390,12 @@ body:not(.auth-screen) #plane.view.active{background:linear-gradient(180deg,#0c1
 #plane .back{color:#9edbff!important}
 @media(max-width:600px){#plane .plane-wallet{padding:10px 12px;margin-bottom:10px}#plane .plane-wallet strong{font-size:17px}}
 
+
+/* Restore the plane's yellow forecast box exactly as in the original index file */
+#plane .crash-point{position:absolute!important;right:3%!important;top:5%!important;z-index:3!important;background:#ffd52e!important;color:#5d3500!important;border-radius:12px!important;padding:10px 15px!important;min-width:46%!important;text-align:right!important;box-shadow:0 5px 20px #0004!important}
+#plane .crash-point small{display:block!important;font-size:11px!important;font-weight:bold!important}
+#plane .crash-point b{font-size:25px!important;display:block!important;letter-spacing:1px!important}
+@media (max-width: 700px){#plane .crash-point{padding:6px 9px!important;min-width:42%!important;border-radius:9px!important}#plane .crash-point small{font-size:9px!important}#plane .crash-point b{font-size:19px!important}}
 </style></head>
 <body class="auth-screen">
 <header><div class="logo">1X<b>BET</b></div><div class="balance" id="balanceBox" hidden>رصيدك <strong id="balance">0.00</strong> ج.م</div></header>
@@ -490,10 +495,9 @@ body:not(.auth-screen) #plane.view.active{background:linear-gradient(180deg,#0c1
 <button class="back" onclick="showView('home')">← العودة للألعاب</button>
 <div class="section-head"><h2>✈️ لعبة الطيارة</h2><span>Crash</span></div>
 <div class="plane-top"><button onclick="toast('')">◴　السجل</button><button onclick="toast('')">الشروط والأحكام</button></div>
-<div class="plane-wallet" aria-live="polite"><span>رصيدك الحالي</span><strong id="planeBalanceValue">0.00 ج.م</strong><small>يتحدث تلقائيًا بعد تسوية الجولة</small></div>
 <div class="crash-stage">
  <div class="crash-grid"></div>
- <div class="crash-point"><small id="planeForecastLabel">النتيجة الفعلية بعد انتهاء الجولة</small><b id="planeCrashPoint">—</b></div>
+ <div class="crash-point"><small id="planeForecastLabel">توقع عشوائي للجولة القادمة</small><b id="planeCrashPoint">—</b></div>
  <div class="flight-number" id="planeMult">1.00x</div>
  <svg class="flight-svg" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">
   <defs><linearGradient id="flightLine" x1="0" x2="1"><stop offset="0" stop-color="#ffe22b"/><stop offset="1" stop-color="#ff7b16"/></linearGradient></defs>
@@ -502,7 +506,7 @@ body:not(.auth-screen) #plane.view.active{background:linear-gradient(180deg,#0c1
  <div class="plane-visual" id="planeIcon">✈</div>
  <div class="stage-label" id="planeStatus">في انتظار الجولة التالية</div>
 </div>
-<div class="sub" style="margin:0 2px 8px">الحد الأعلى للمضاعف ×30، وسرعة العرض متدرجة. نتيجة كل جولة يحددها الخادم.</div><div class="mult-history" id="planeHistory"><span class="green">2.78x</span><span class="green">2.41x</span><span class="red">1.38x</span><span class="gold">11.42x</span><span class="red">1.85x</span><span class="green">3.12x</span></div>
+<div class="sub" style="margin:0 2px 8px">الرقم الأصفر يُولَّد عشوائياً قبل الجولة، وتستخدمه الجولة نفسها كنقطة انفجار.</div><div class="mult-history" id="planeHistory"><span class="green">2.78x</span><span class="green">2.41x</span><span class="red">1.38x</span><span class="gold">11.42x</span><span class="red">1.85x</span><span class="green">3.12x</span></div>
 <div class="bet-slots">
  <div class="bet-slot">
   <div class="bet-row"><input id="planeBet" type="number" min="1" value="10"><button class="auto-btn" onclick="toggleAuto(0)">تفعيل<br>اللعب التلقائي</button></div>
@@ -560,10 +564,10 @@ const KEY='hackibet_demo_balance_v1';let balance=0;
 
 let savedSession=localStorage.getItem('hackibet_demo_session_v2');if(savedSession){try{let savedUsers=JSON.parse(localStorage.getItem('hackibet_demo_users_v2')||'{}');if(savedUsers[savedSession])balance=Number(savedUsers[savedSession].balance)||0;else localStorage.removeItem('hackibet_demo_session_v2')}catch(e){localStorage.removeItem('hackibet_demo_session_v2')}}
 function money(n){return Number(n||0).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م'}
-function save(){let who=currentUser(),uname=document.getElementById('accountUsername'),box=document.getElementById('balanceBox');if(uname)uname.textContent=who||'—';if(box)box.hidden=!who;if(!who)balance=0;if(who){let users=readUsers();if(users[who]){users[who].balance=Math.max(0,Number(balance)||0);writeUsers(users)}}document.getElementById('balance').textContent=money(balance);document.getElementById('accountBalance').textContent=money(balance);let hb=document.getElementById('homeBalance');if(hb)hb.textContent=money(balance);let pb=document.getElementById('planeBalanceValue');if(pb)pb.textContent=money(balance)}
+function save(){let who=currentUser(),uname=document.getElementById('accountUsername'),box=document.getElementById('balanceBox');if(uname)uname.textContent=who||'—';if(box)box.hidden=!who;if(!who)balance=0;if(who){let users=readUsers();if(users[who]){users[who].balance=Math.max(0,Number(balance)||0);writeUsers(users)}}document.getElementById('balance').textContent=money(balance);document.getElementById('accountBalance').textContent=money(balance);let hb=document.getElementById('homeBalance');if(hb)hb.textContent=money(balance)}
 function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',2400)}
-function showView(id){if(id!=='login'&&!currentUser())id='login';document.body.classList.toggle('auth-screen',id==='login'||!currentUser());document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);save();if(id==='wallet'){renderMyRequests();updateReceiveWallet()}if(id==='withdraw'){renderMyWithdrawRequests();updateWithdrawAvailable()}}
-function openGame(id){showView(id);if(id==='apple')drawApple();if(id==='plane'){if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance().catch(e=>console.warn('تعذر تحديث الرصيد قبل فتح الطيارة',e));startPlaneLoop()}}
+function showView(id){if(id!=='login'&&!currentUser())id='login';document.body.classList.toggle('auth-screen',id==='login'||!currentUser());document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);save();if(id==='wallet'){renderMyRequests();updateReceiveWallet();loadPaymentWalletNumbers()}if(id==='withdraw'){renderMyWithdrawRequests();updateWithdrawAvailable()}}
+function openGame(id){showView(id);if(id==='apple')drawApple();if(id==='plane')startPlaneLoop()}
 function amount(id){let n=Number(document.getElementById(id).value);return Number.isFinite(n)&&n>0?Math.floor(n):0}
 const WITHDRAW_REQUESTS_KEY='hackibet_demo_withdraw_requests_v1';
 function readWithdrawRequests(){try{return JSON.parse(localStorage.getItem(WITHDRAW_REQUESTS_KEY)||'[]')}catch(e){return []}}
@@ -591,16 +595,14 @@ function renderMyWithdrawRequests(){
 }
 function updateWithdrawAvailable(){let el=document.getElementById('withdrawAvailable');if(el)el.textContent=money(balance)} 
 function escHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-let planeTimer=null,planePollTimer=null,planePollBusy=false,planeCashoutBusy=[false,false],planeLive=false,planeX=1,planeCrash=0,planeNextCrash=0,planeStartTime=0,planeBets=[0,0],planeAuto=[false,false],planeJoined=[false,false],planeRoundIds=[null,null];
+let planeTimer=null,planePollTimer=null,planePollBusy=false,planeLive=false,planeX=1,planeCrash=0,planeNextCrash=0,planeStartTime=0,planeBets=[0,0],planeAuto=[false,false],planeJoined=[false,false],planeRoundIds=[null,null];
 function setBet(slot,n){document.getElementById(slot?'planeBet2':'planeBet').value=n}
 function toggleAuto(slot){planeAuto[slot]=!planeAuto[slot];toast(planeAuto[slot]?'اللعب التلقائي التجريبي مفعّل':'تم إيقاف اللعب التلقائي')}
 function planeUi(){
  document.getElementById('planeMult').textContent=planeX.toFixed(2)+'x';
- // لا نعرض توقعًا عشوائيًا من المتصفح على أنه نتيجة الجولة.
- // تظهر نقطة الانفجار الفعلية فقط بعد أن يؤكدها الخادم عند انتهاء الجولة.
- const shown=!planeLive&&planeCrash>0?planeCrash:0;
+ let shown=planeLive?(planeCrash||planeNextCrash):(planeNextCrash||planeCrash);
  document.getElementById('planeCrashPoint').textContent=shown?shown.toFixed(2)+'x':'—';
- document.getElementById('planeForecastLabel').textContent=planeLive?'نقطة الانفجار غير معلنة':'النتيجة الفعلية تظهر بعد انتهاء الجولة';
+ document.getElementById('planeForecastLabel').textContent='التوقع';
  document.getElementById('planeIcon').style.left=Math.min(76,8+(planeX-1)*13)+'%';
  document.getElementById('planeIcon').style.bottom=Math.min(75,14+(planeX-1)*10)+'%';
  document.getElementById('flightPath').style.strokeDasharray='900';
@@ -636,64 +638,38 @@ function startPlane(){planeAction(0)}function startPlane2(){planeAction(1)}
 async function queuePlane(slot){
  if(planeRoundIds.some(Boolean))return toast('لديك رهان مسجل في الجولة الحالية');
  let n=amount(slot?'planeBet2':'planeBet');if(!n)return toast('أدخل قيمة صحيحة');if(n>balance)return toast('رصيدك غير كافٍ');
- try{
-  const requestStartedAt=Date.now();
-  const result=await gameRpc('start_game_round',{p_game_type:'plane',p_bet:n});
-  const requestFinishedAt=Date.now();
-  const serverNowMs=Date.parse(result.server_now);
-  const startedAtMs=Date.parse(result.started_at);
-  if(!Number.isFinite(serverNowMs)||!Number.isFinite(startedAtMs))throw new Error('تعذر مزامنة توقيت الجولة من الخادم');
-  const estimatedServerOffset=serverNowMs-((requestStartedAt+requestFinishedAt)/2);
-  planeStartTime=startedAtMs-estimatedServerOffset;
-  planeRoundIds[slot]=result.round_id;planeBets[slot]=n;planeQueued[slot]=true;planeJoined[slot]=true;
-  let btn=document.getElementById(slot?'planeStart2':'planeStart');btn.disabled=true;btn.textContent='تم الرهان';document.getElementById(slot?'planeCash2':'planeCash').disabled=true;
-  startPlaneCountdown(planeStartTime);
-  toast('تم حفظ الرهان في حسابك');
- }
+ try{const result=await gameRpc('start_game_round',{p_game_type:'plane',p_bet:n});planeRoundIds[slot]=result.round_id;planeBets[slot]=n;planeQueued[slot]=true;planeJoined[slot]=true;
+ let btn=document.getElementById(slot?'planeStart2':'planeStart');btn.disabled=true;btn.textContent='تم الرهان';document.getElementById(slot?'planeCash2':'planeCash').disabled=true;toast('تم حفظ الرهان في حسابك');}
  catch(e){toast(e.message||'تعذر تسجيل الرهان');}
-}
-let planeCountdownRun=0,planeCountdownTarget=0;
-function startPlaneCountdown(targetTime){
- if(planeLive)return;
- const target=Number(targetTime)||Date.now()+5000;
- // Ignore duplicate requests for the same countdown instead of restarting it.
- if(planeCountdownTimer&&Math.abs(target-planeCountdownTarget)<250)return;
- clearInterval(planeCountdownTimer);
- planeCountdownTimer=null;
- planeCountdownTarget=target;
- const run=++planeCountdownRun;
- planeNextCrash=0;planeCrash=0;planeUi();
- const tick=()=>{
-  // A cleared timer can still have a queued callback; discard stale callbacks.
-  if(run!==planeCountdownRun||planeLive)return;
-  const remaining=Math.max(0,Math.ceil((target-Date.now())/1000));
-  planeCountdown=remaining;
-  document.getElementById('planeStatus').textContent=remaining>0?'بداية الجولة خلال '+remaining+' ثوانٍ':'بدء الجولة...';
-  if(Date.now()>=target){
-   if(run!==planeCountdownRun||planeLive)return;
-   clearInterval(planeCountdownTimer);planeCountdownTimer=null;planeCountdownTarget=0;
-   planeCountdownRun++;
-   [0,1].forEach(i=>{
-    if(planeQueued[i]){planeQueued[i]=false;let b=document.getElementById(i?'planeStart2':'planeStart');b.disabled=false;b.textContent='سحب';document.getElementById(i?'planeCash2':'planeCash').disabled=false}
-   });
-   beginPlane(target);
-  }
- };
- tick();
- if(run===planeCountdownRun&&!planeLive)planeCountdownTimer=setInterval(tick,100);
 }
 function startPlaneLoop(){
  if(planeLoopStarted)return;planeLoopStarted=true;
- function countdown(){if(planeLive||planeCountdownTimer)return;planeStartTime=0;startPlaneCountdown(Date.now()+5000);}
+ function countdown(){
+  if(planeLive)return;
+  planeCountdown=5;planeNextCrash=Number((1.35+Math.random()*5.2).toFixed(2));planeUi();
+  document.getElementById('planeStatus').textContent='الجولة تبدأ تلقائياً خلال 5 ثوانٍ';
+  clearInterval(planeCountdownTimer);
+  planeCountdownTimer=setInterval(()=>{
+   planeCountdown--;
+   document.getElementById('planeStatus').textContent='بداية الجولة خلال '+Math.max(0,planeCountdown)+' ثوانٍ';
+   if(planeCountdown<=0){
+    clearInterval(planeCountdownTimer);planeCountdownTimer=null;
+    [0,1].forEach(i=>{
+     if(planeQueued[i]){planeQueued[i]=false;let b=document.getElementById(i?'planeStart2':'planeStart');b.disabled=false;b.textContent='سحب';document.getElementById(i?'planeCash2':'planeCash').disabled=false}
+    });
+    beginPlane();
+   }
+  },1000);
+ }
  countdown();
  window.planeNextRound=countdown;
 }
-function beginPlane(targetTime){if(planeLive)return;planeLive=true;planeX=1;syncPlaneBetButtons();planeCrash=Number((1.35+Math.random()*28.65).toFixed(2));planeNextCrash=0;planeStartTime=Number(targetTime)||planeStartTime||Date.now();document.getElementById('planeStatus').textContent='الطيارة في الجو';document.getElementById('planeResult').textContent='بدأت الجولة — اسحب قبل الانفجار';planeUi();clearInterval(planeTimer);clearInterval(planePollTimer);planeTimer=setInterval(()=>{const rawMultiplier=Math.exp(Math.max(0,(Date.now()-planeStartTime)/1000)*.08);planeX=Math.floor(rawMultiplier*100)/100;planeUi();[0,1].forEach(i=>{let chk=document.getElementById(i?'planeAutoCash2':'planeAutoCash');let at=Number(document.getElementById(i?'planeAutoAt2':'planeAutoAt').value)||2;if(planeJoined[i]&&chk.checked&&planeX>=at)cashSlot(i,Number(at.toFixed(2)));});if(!planeRoundIds.some(Boolean)&&planeX>=planeCrash)crashPlane();},50);planePollTimer=setInterval(async()=>{if(planePollBusy||!planeRoundIds.some(Boolean))return;planePollBusy=true;try{const id=planeRoundIds.find(Boolean);const r=await gameRpc('settle_plane_round',{p_round_id:id});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeX);await crashPlane();}}catch(e){console.warn('plane settlement check',e);}finally{planePollBusy=false;}},250)}
-async function cashSlot(i,targetMultiplier=null){if(!planeLive||!planeJoined[i]||planeCashoutBusy[i])return;const requestedMultiplier=targetMultiplier===null?Math.floor(planeX*100)/100:Number(targetMultiplier);if(!Number.isFinite(requestedMultiplier)||requestedMultiplier<1)return;planeCashoutBusy[i]=true;try{const result=await gameRpc('cashout_plane_round',{p_round_id:planeRoundIds[i],p_multiplier:requestedMultiplier});planeJoined[i]=false;planeRoundIds[i]=null;document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').disabled=true;document.getElementById('planeResult').textContent=result.won?'تم تحصيل '+Number(result.payout).toFixed(2)+' جنيه عند x'+Number(result.multiplier).toFixed(2)+' وحفظه في رصيدك.':'انفجرت الطيارة قبل التحصيل؛ لم يتم إضافة ربح.';if(result.won)toast('تم إضافة '+Number(result.payout).toFixed(2)+' جنيه إلى رصيدك');else{planeCrash=Number(result.crash_multiplier||planeX);await crashPlane();}}catch(e){toast(e.message||'لم يتم التحصيل');}finally{planeCashoutBusy[i]=false;}}
+function beginPlane(){if(planeLive)return;planeLive=true;planeX=1;syncPlaneBetButtons();planeCrash=planeNextCrash||Number((1.35+Math.random()*5.2).toFixed(2));planeNextCrash=0;planeStartTime=Date.now();document.getElementById('planeStatus').textContent='الطيارة في الجو';document.getElementById('planeResult').textContent='بدأت الجولة — اسحب قبل الانفجار';planeUi();clearInterval(planeTimer);clearInterval(planePollTimer);planeTimer=setInterval(()=>{planeX=Math.exp((Date.now()-planeStartTime)/1000*.22);planeUi();[0,1].forEach(i=>{let chk=document.getElementById(i?'planeAutoCash2':'planeAutoCash');let at=Number(document.getElementById(i?'planeAutoAt2':'planeAutoAt').value)||2;if(planeJoined[i]&&chk.checked&&planeX>=at)cashSlot(i)});if(!planeRoundIds.some(Boolean)&&planeX>=planeCrash)crashPlane();},100);planePollTimer=setInterval(async()=>{if(planePollBusy||!planeRoundIds.some(Boolean))return;planePollBusy=true;try{const id=planeRoundIds.find(Boolean);const r=await gameRpc('settle_plane_round',{p_round_id:id});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeX);await crashPlane();}}catch(e){console.warn('plane settlement check',e);}finally{planePollBusy=false;}},250)}
+async function cashSlot(i){if(!planeLive||!planeJoined[i])return;try{const result=await gameRpc('cashout_game_round',{p_round_id:planeRoundIds[i]});planeJoined[i]=false;planeRoundIds[i]=null;document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').textContent=result.won?'تم السحب':'انتهت الجولة';document.getElementById(i?'planeStart2':'planeStart').disabled=true;document.getElementById('planeResult').textContent=result.won?'تم حفظ ربح '+Number(result.payout).toFixed(2)+' جنيه في رصيدك.':'انفجرت الطيارة قبل التحصيل؛ لم يتم إضافة ربح.';if(result.won)toast('تم حفظ الربح في رصيدك');else{planeCrash=Number(result.crash_multiplier||planeX);await crashPlane();}}catch(e){toast(e.message||'لم يتم التحصيل');}}
 function cashPlane(){cashSlot(0)}function cashPlane2(){cashSlot(1)}
-async function crashPlane(){if(!planeLive)return;planeLive=false;clearInterval(planeTimer);clearInterval(planePollTimer);for(let i=0;i<2;i++){if(planeRoundIds[i]){try{const r=await gameRpc('settle_plane_round',{p_round_id:planeRoundIds[i]});if(r.status==='lost'){planeCrash=Number(r.crash_multiplier||planeCrash);planeJoined[i]=false;planeRoundIds[i]=null;}}catch(e){console.warn(e);}}}document.getElementById('planeStatus').textContent='انتهت الجولة';document.getElementById('planeMult').textContent='انفجار!';document.getElementById('planeForecastLabel').textContent='نتيجة الجولة';document.getElementById('planeCrashPoint').textContent=planeCrash.toFixed(2)+'x';[0,1].forEach(i=>{if(planeJoined[i]){document.getElementById('planeResult').textContent='تمت تسوية الجولة من قاعدة البيانات.'}document.getElementById(i?'planeStart2':'planeStart').disabled=false;document.getElementById(i?'planeStart2':'planeStart').textContent='رهان';document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent='سحب الرصيد'});syncPlaneBetButtons();let hist=document.getElementById('planeHistory');let s=document.createElement('span');s.className=planeCrash>=2?'green':'red';s.textContent=planeCrash.toFixed(2)+'x';hist.prepend(s);while(hist.children.length>8)hist.lastChild.remove();planeX=planeCrash;planeUi();setTimeout(()=>{if(planeLoopStarted)window.planeNextRound&&window.planeNextRound()},1800)}
+async function crashPlane(){if(!planeLive)return;planeLive=false;clearInterval(planeTimer);clearInterval(planePollTimer);for(let i=0;i<2;i++){if(planeRoundIds[i]){try{const r=await gameRpc('settle_plane_round',{p_round_id:planeRoundIds[i]});if(r.status==='lost'){planeJoined[i]=false;planeRoundIds[i]=null;}}catch(e){console.warn(e);}}}document.getElementById('planeStatus').textContent='انتهت الجولة';document.getElementById('planeMult').textContent='انفجار!';document.getElementById('planeForecastLabel').textContent='نتيجة الجولة';document.getElementById('planeCrashPoint').textContent=planeCrash.toFixed(2)+'x';[0,1].forEach(i=>{if(planeJoined[i]){document.getElementById('planeResult').textContent='تمت تسوية الجولة من قاعدة البيانات.'}document.getElementById(i?'planeStart2':'planeStart').disabled=false;document.getElementById(i?'planeStart2':'planeStart').textContent='رهان';document.getElementById(i?'planeCash2':'planeCash').disabled=true;document.getElementById(i?'planeCash2':'planeCash').textContent='سحب الرصيد'});syncPlaneBetButtons();let hist=document.getElementById('planeHistory');let s=document.createElement('span');s.className=planeCrash>=2?'green':'red';s.textContent=planeCrash.toFixed(2)+'x';hist.prepend(s);while(hist.children.length>8)hist.lastChild.remove();planeX=planeCrash;planeUi();setTimeout(()=>{if(planeLoopStarted)window.planeNextRound&&window.planeNextRound()},1800)}
 let appleActive=false,appleBet=0,appleStep=0,appleMult=1,appleSafe=[],appleRoundId=null;
-async function gameRpc(name,args){const client=window.hackibetSupabase;if(!client)throw new Error('الاتصال بقاعدة البيانات غير جاهز');const {data,error}=await client.rpc(name,args);if(error)throw error;if(data&&data.balance!==undefined){balance=Number(data.balance);save()}if(typeof window.refreshWalletBalance==='function'){await window.refreshWalletBalance()}return data;}
+async function gameRpc(name,args){const client=window.hackibetSupabase;if(!client)throw new Error('الاتصال بقاعدة البيانات غير جاهز');const {data,error}=await client.rpc(name,args);if(error)throw error;if(data&&data.balance!==undefined){balance=Number(data.balance);save()}return data;}
 function drawApple(){let g=document.getElementById('appleGrid');g.innerHTML='';for(let i=0;i<10;i++){let b=document.createElement('button');b.className='apple-cell';b.textContent='?';b.onclick=()=>pickApple(i,b);g.appendChild(b)}}
 async function startApple(){if(appleActive)return toast('أنه الجولة الحالية أولاً');let n=amount('appleBet');if(!n)return toast('أدخل قيمة صحيحة');if(n>balance)return toast('رصيدك غير كافٍ');try{const r=await gameRpc('start_game_round',{p_game_type:'apple',p_bet:n});appleRoundId=r.round_id;appleBet=n;appleStep=0;appleMult=1;appleActive=true;appleSafe=[];document.getElementById('appleMult').textContent='1.00x';document.getElementById('appleStatus').textContent='اختر خانة آمنة للانتقال للمرحلة التالية';document.getElementById('appleCash').disabled=true;drawApple();}catch(e){toast(e.message||'تعذر بدء الجولة');}}
 async function pickApple(i,b){if(!appleActive||b.disabled)return;b.disabled=true;try{const r=await gameRpc('pick_apple_cell',{p_round_id:appleRoundId,p_cell:i});if(r.safe){b.textContent='🍎';b.classList.add('open');appleStep=Number(r.step);appleMult=Number(r.multiplier||appleMult);document.getElementById('appleMult').textContent=appleMult.toFixed(2)+'x';document.getElementById('appleStatus').textContent='اختيار صحيح! يمكنك المتابعة أو تحصيل الرصيد.';document.getElementById('appleCash').disabled=false;if(r.finished){appleActive=false;appleRoundId=null;document.getElementById('appleCash').disabled=true;document.getElementById('appleStatus').textContent='تم إنهاء الجولة وحفظ ربح '+Number(r.payout||0).toFixed(2)+' جنيه.';document.querySelectorAll('.apple-cell').forEach(x=>x.disabled=true);}}else{b.textContent='💥';b.classList.add('bad');appleActive=false;appleRoundId=null;document.getElementById('appleStatus').textContent='لم تكن هذه خانة آمنة. انتهت الجولة وخسرت قيمة المشاركة.';document.getElementById('appleCash').disabled=true;document.querySelectorAll('.apple-cell').forEach(x=>x.disabled=true);}}catch(e){b.disabled=false;toast(e.message||'تعذر تسجيل الاختيار');}}
@@ -702,8 +678,20 @@ async function cashApple(){if(!appleActive||appleStep===0||!appleRoundId)return;
 
 const USERS_KEY='hackibet_demo_users_v2', REQUESTS_KEY='hackibet_demo_deposit_requests_v2', SESSION_KEY='hackibet_demo_session_v2';
 // ضع رقم محفظتك هنا قبل النشر، وسيظهر حسب وسيلة الدفع المختارة.
-const PAYMENT_WALLET_NUMBERS={'Vodafone Cash':'01124632902','Orange Cash':'01124632902','Etisalat Cash':'01124632902','WE Pay':'01124632902'};
+let PAYMENT_WALLET_NUMBERS={'Vodafone Cash':'01124632902','Orange Cash':'01124632902','Etisalat Cash':'01124632902','WE Pay':'01124632902'};
 let selectedWalletMethod='Vodafone Cash', depositReceiptData='';
+let walletSettingsLoadPromise=null;
+async function loadPaymentWalletNumbers(){
+ const client=window.hackibetSupabase;if(!client)return;
+ if(walletSettingsLoadPromise)return walletSettingsLoadPromise;
+ walletSettingsLoadPromise=(async()=>{
+  try{const {data,error}=await client.from('site_settings').select('setting_value').eq('setting_key','payment_wallets').maybeSingle();
+   if(!error&&data&&data.setting_value){const values=data.setting_value;for(const key of ['Vodafone Cash','Orange Cash','Etisalat Cash','WE Pay']){const value=String(values[key]||'').trim();if(value)PAYMENT_WALLET_NUMBERS[key]=value;}}
+  }catch(e){console.warn('تعذر تحميل أرقام المحافظ',e)}
+  updateReceiveWallet();
+ })().finally(()=>{walletSettingsLoadPromise=null});
+ return walletSettingsLoadPromise;
+}
 function selectWalletMethod(btn){document.querySelectorAll('.wallet-method').forEach(x=>x.classList.remove('selected'));btn.classList.add('selected');selectedWalletMethod=btn.dataset.method;updateReceiveWallet()}
 function updateReceiveWallet(){let el=document.getElementById('receiveWalletNumber');if(el)el.textContent=PAYMENT_WALLET_NUMBERS[selectedWalletMethod]||'لم تتم إضافة الرقم بعد'}
 async function copyWalletNumber(){
@@ -801,7 +789,7 @@ if(!currentUser()){document.body.classList.add('auth-screen');document.getElemen
 
 function setGameFilter(kind,btn){
  document.querySelectorAll('.category-filter').forEach(x=>x.classList.remove('selected'));
- btn.classList.add('selected');
+ if(btn)btn.classList.add('selected');
  document.querySelectorAll('.reference-card').forEach(card=>{card.style.display=(kind==='all'||card.dataset.kind===kind)?'block':'none';});
 }
 function toggleFavorite(el){
@@ -809,11 +797,10 @@ function toggleFavorite(el){
  el.textContent=el.classList.contains('is-favorite')?'★':'☆';
  el.style.color=el.classList.contains('is-favorite')?'#079be8':'#079be8';
 }
-
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
- const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ',{auth:{storageKey:'hackibet-user-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const sb=window.supabase.createClient('https://uwymlbzqbblajviyznah.supabase.co','sb_publishable_S9kEsyBDhNIS8-0gMIXBUg_rXRixAHZ');
  window.hackibetSupabase=sb; let authUser=null, profile=null;
  const $=id=>document.getElementById(id), err=m=>{ $('loginError').textContent=m; };
  let signupInProgress=false;
@@ -825,9 +812,8 @@ function toggleFavorite(el){
  };
  const phoneE164=v=>{let n=String(v||'').replace(/\D/g,''); if(n.startsWith('0'))n='20'+n.slice(1); if(!n.startsWith('20'))n='20'+n; return '+'+n;};
  window.currentUser=()=>authUser?.id||'';
- window.save=function(){ if(!$('balance'))return; const formatted=money(balance); $('balance').textContent=formatted; $('accountBalance').textContent=formatted; const homeBalance=$('homeBalance'); if(homeBalance)homeBalance.textContent=formatted; const planeBalance=$('planeBalanceValue'); if(planeBalance)planeBalance.textContent=formatted; $('accountUsername').textContent=authUser?.user_metadata?.username||profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
- async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; if(data.role==='admin'){profile=null;balance=0;throw new Error('هذا حساب إدارة ولا يمكن استخدامه في صفحة المستخدم. سجّل خروجك من صفحة الأدمن ثم ادخل بحساب لاعب.');} profile=data; balance=Number(data.balance||0); save(); return balance; }
- window.refreshWalletBalance=refreshProfile;
+ window.save=function(){ if(!$('balance'))return; $('balance').textContent=money(balance); $('accountBalance').textContent=money(balance); $('accountUsername').textContent=authUser?.user_metadata?.username||profile?.username||authUser?.email||authUser?.phone||'—'; $('balanceBox').hidden=!authUser; };
+ async function refreshProfile(){ if(!authUser)return; const {data,error}=await sb.from('profiles').select('id,username,balance,role').eq('id',authUser.id).single(); if(error)throw error; profile=data; balance=Number(data.balance||0); save(); }
  async function loadLists(){ if(!authUser)return; await Promise.all([renderMyRequests(),renderMyWithdrawRequests()]); }
  const normalizeEgyptPhone=value=>{let n=String(value||'').replace(/\D/g,'');if(/^01[0-9]{9}$/.test(n))return '+20'+n.slice(1);if(/^201[0-9]{9}$/.test(n))return '+'+n;if(/^\+201[0-9]{9}$/.test(String(value||'').trim()))return String(value).trim();return null;};
  const quickEmailForId=id=>id+'@quick.hackibet.invalid';
@@ -900,10 +886,9 @@ function toggleFavorite(el){
   const path=authUser.id+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_');let up=await sb.storage.from('deposit-receipts').upload(path,file,{contentType:file.type,upsert:false});if(up.error)return toast(msg(up.error));let res=await sb.rpc('submit_deposit_request',{p_amount:n,p_method:method,p_sender_wallet:sender,p_receipt_path:path});if(res.error){await sb.storage.from('deposit-receipts').remove([path]);return toast(msg(res.error));}$('walletResult').textContent='تم إرسال طلب الإيداع للمراجعة. لن يُضاف أي مبلغ قبل موافقة الأدمن.';$('walletAmount').value='';$('senderWallet').value='';$('depositReceipt').value='';$('receiptPreview').innerHTML='';depositReceiptData='';await renderMyRequests();toast('تم إرسال الطلب');
  };
  window.withdrawDemo=async function(){if(!authUser)return showView('login');let n=amount('withdrawAmount'),wallet=$('withdrawWallet').value.trim(),method=$('withdrawMethod').value;if(n<10)return toast('الحد الأدنى للسحب 10 جنيه');if(n>Number(profile?.balance||0))return toast('الرصيد غير كافٍ');let {error}=await sb.rpc('submit_withdraw_request',{p_amount:n,p_method:method,p_receiver_wallet:wallet});if(error)return toast(msg(error));await refreshProfile();await renderMyWithdrawRequests();$('withdrawAmount').value='';$('withdrawWallet').value='';$('withdrawStatus').textContent='تم إرسال طلب السحب وخصم المبلغ مؤقتاً من رصيدك الافتراضي.';toast('تم إرسال طلب السحب');};
- // Refresh the authoritative profile balance when the user returns to the page.
- window.addEventListener('focus',async()=>{if(authUser){try{await refreshProfile();await loadLists();}catch(e){console.warn(e);}}});
- document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&authUser){try{await refreshProfile();}catch(e){console.warn(e);}}});
- sb.auth.onAuthStateChange((_event,session)=>{authUser=session?.user||null;if(authUser){Promise.resolve().then(async()=>{try{await refreshProfile();}catch(e){if(/حساب إدارة/.test(String(e?.message||''))){authUser=null;profile=null;balance=0;document.body.classList.add('auth-screen');showView('login');authMode('login');await sb.auth.signOut();err('هذا حساب الأدمن، وليس حساب لاعب. ادخل بحساب اللاعب الجديد.');}else{console.warn(e);}}});}else{profile=null;balance=0;save();}});
+ // Important: game rounds are visual demo only. Game winnings are not credited to the shared database.
+ window.addEventListener('focus',async()=>{if(authUser){try{await refreshProfile();await loadLists();await loadPaymentWalletNumbers();}catch(e){console.warn(e);}}});
+ sb.auth.onAuthStateChange(async(_event,session)=>{authUser=session?.user||null;if(authUser){try{await refreshProfile();}catch(e){console.warn(e);}}else{profile=null;balance=0;save();}});
  (async()=>{const {data}=await sb.auth.getSession();authUser=data.session?.user||null;if(authUser){try{await refreshProfile();document.body.classList.remove('auth-screen');showView('home');await loadLists();}catch(e){console.warn(e);await sb.auth.signOut();authUser=null;}}else{document.body.classList.add('auth-screen');showView('login');authMode('register');save();}})();
 })();
 </script>
